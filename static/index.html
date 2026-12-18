@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klasifikasi & Sistem Informasi Jenis Beras — CNN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="hero-badge">Kelompok 3 • Computer Vision & Deep Learning (CNN)</div>
+      <h1>Sistem Klasifikasi &amp; Informasi Jenis Beras</h1>
+      <p class="hero-subtitle">
+        Unggah foto butir beras untuk mengenali varietas <strong>Arborio</strong>, <strong>Basmati</strong>,
+        <strong>Ipsala</strong>, <strong>Jasmine</strong>, atau <strong>Karacadağ</strong> secara otomatis
+        beserta kandungan gizi, manfaat kesehatan, dan kecocokan masakannya.
+      </p>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="workspace-grid">
+      <!-- Panel Kiri: Upload & Sampel -->
+      <div class="card upload-card">
+        <div class="card-header">
+          <h2>1. Input Citra Beras</h2>
+          <span class="pill">Format: JPG, PNG, WEBP</span>
+        </div>
+
+        <label id="dropzone" class="dropzone" for="fileInput">
+          <input id="fileInput" type="file" accept="image/*" hidden />
+          <div id="dropzonePlaceholder" class="dropzone-placeholder">
+            <div class="upload-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <p class="drop-title">Seret &amp; lepas foto beras di sini</p>
+            <p class="drop-sub">atau klik untuk memilih dari perangkat / kamera</p>
+          </div>
+          <img id="previewImage" class="preview-image hidden" alt="Pratinjau foto beras" />
+        </label>
+
+        <div class="action-row">
+          <button id="predictBtn" class="btn btn-primary" type="button" disabled>
+            <span class="btn-text">Analisis &amp; Klasifikasi Beras</span>
+          </button>
+          <button id="cameraBtn" class="btn btn-secondary" type="button">Kamera</button>
+          <button id="resetBtn" class="btn btn-ghost hidden" type="button">Reset</button>
+        </div>
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+
+        <div class="tips-box">
+          <strong>Tips Foto Akurat:</strong> Letakkan beberapa butir beras tersebar di atas alas gelap polos
+          (atau kertas polos) dengan pencahayaan merata agar setiap butir dapat disegmentasi dengan tepat.
+        </div>
+
+        <div class="samples-section">
+          <div class="samples-title">Atau uji langsung dengan sampel dataset:</div>
+          <div id="samplesGrid" class="samples-grid"></div>
+        </div>
+      </div>
+
+      <!-- Panel Kanan: Hasil Klasifikasi -->
+      <div class="card result-card">
+        <div class="card-header">
+          <h2>2. Hasil Deteksi CNN</h2>
+          <span id="modeBadge" class="pill hidden"></span>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <div class="empty-ornament">❖</div>
+          <h3>Belum Ada Citra Dianalisis</h3>
+          <p>
+            Unggah foto beras atau klik salah satu tombol sampel di sebelah kiri untuk melihat
+            hasil deteksi per butir, tingkat keyakinan CNN, dan informasi lengkapnya.
+          </p>
+        </div>
+
+        <div id="loadingState" class="loading-state hidden">
+          <div class="spinner"></div>
+          <p>Mensegmentasi butir beras &amp; menjalankan model CNN...</p>
+        </div>
+
+        <div id="errorState" class="error-state hidden"></div>
+
+        <div id="resultContent" class="result-content hidden">
+          <div class="result-hero">
+            <div>
+              <div class="result-label">Varietas Terdeteksi</div>
+              <h3 id="predictedName" class="result-title">-</h3>
+              <p id="predictedOrigin" class="result-origin">-</p>
+              <div id="shapeGroupBadge" class="shape-badge hidden"></div>
+            </div>
+            <div class="confidence-box">
+              <div class="confidence-value" id="confidenceValue">0%</div>
+              <div class="confidence-caption" id="grainCountCaption">0 butir terdeteksi</div>
+            </div>
+          </div>
+
+          <div id="tipBanner" class="tip-banner hidden"></div>
+
+          <div class="annotated-wrap">
+            <div class="annotated-header">
+              <span>Visualisasi Deteksi Butir</span>
+              <span class="legend-note">Kotak menandai butir yang dianalisis CNN</span>
+            </div>
+            <img id="annotatedImage" class="annotated-image" alt="Hasil anotasi deteksi beras" />
+          </div>
+
+          <div class="prob-section">
+            <h4>Distribusi Probabilitas 5 Kelas</h4>
+            <div id="probList" class="prob-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sistem Informasi Jenis Beras (Output Utama PDF) -->
+    <section id="infoSection" class="card info-section hidden">
+      <div class="card-header">
+        <h2>3. Sistem Informasi Jenis Beras: <span id="infoTitleVariety"></span></h2>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-block">
+          <h3>Karakteristik Visual &amp; Tekstur</h3>
+          <p id="infoVisual"></p>
+          <div class="sub-highlight">
+            <strong>Tekstur Setelah Dimasak:</strong>
+            <span id="infoTekstur"></span>
+          </div>
+          <div class="sub-highlight">
+            <strong>Tips Memasak:</strong>
+            <span id="infoTips"></span>
+          </div>
+        </div>
+
+        <div class="info-block">
+          <h3>Kandungan Gizi (per 100 g)</h3>
+          <dl id="nutritionList" class="nutrition-list"></dl>
+        </div>
+
+        <div class="info-block">
+          <h3>Manfaat Kesehatan</h3>
+          <ul id="benefitsList" class="styled-list"></ul>
+        </div>
+
+        <div class="info-block">
+          <h3>Kecocokan Masakan</h3>
+          <ul id="dishesList" class="styled-list dishes-list"></ul>
+        </div>
+
+        <div id="similarBlock" class="info-block info-block-full hidden">
+          <h3>Varietas Bentuk Serupa &amp; Perbandingan Pengolahan</h3>
+          <div id="similarList" class="similar-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ensiklopedia 5 Jenis Beras -->
+    <section class="card encyclopedia-section">
+      <div class="card-header">
+        <h2>Ensiklopedia 5 Jenis Beras Model CNN</h2>
+        <span class="pill">Arborio • Basmati • Ipsala • Jasmine • Karacadağ</span>
+      </div>
+      <div id="encyclopediaTabs" class="tabs"></div>
+      <div id="encyclopediaPanel" class="encyclopedia-panel"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        Proyek Computer Vision — Kelompok 3 • Klasifikasi Citra Beras Menggunakan Convolutional Neural Network (CNN)
+      </p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
